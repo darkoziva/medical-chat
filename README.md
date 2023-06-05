@@ -1,3 +1,5 @@
+[**🇨🇳中文**](./README.md) | [**🌐English**](./README_EN.md) | [**📖文档/Docs**](https://github.com/ymcui/Chinese-LLaMA-Alpaca/wiki) | [**❓提问/Issues**](https://github.com/ymcui/Chinese-LLaMA-Alpaca/issues)
+
 <div align="center">
   <a href="https://github.com/shibing624/MedicalGPT">
     <img src="https://github.com/shibing624/MedicalGPT/blob/main/docs/logo.png" width="120" alt="Logo">
@@ -37,26 +39,15 @@ Supervised Finetuning, Reward Modeling and Reinforcement Learning.
 
 我们提供了一个简洁的基于gradio的交互式web界面，启动服务后，可通过浏览器访问，输入问题，模型会返回答案。
 
-1. 安装依赖库：
-```shell
-pip install gradio
-pip install mdtex2html
-```
-
-2. 启动服务，命令如下：
+启动服务，命令如下：
 ```shell
 python scripts/gradio_demo.py --base_model path_to_llama_hf_dir --lora_model path_to_lora_dir
-```
-
-如果已经执行了`scripts/merge_peft_adapter.py`脚本将lora权重合并到预训练模型，那么无需再指定--lora_model：
-```shell
-python scripts/gradio_demo.py --base_model path_to_merged_alpaca_hf_dir 
 ```
 
 参数说明：
 
 - `--base_model {base_model}`：存放HF格式的LLaMA模型权重和配置文件的目录，也可使用HF Model Hub模型调用名称
-- `--lora_model {lora_model}`：LoRA解压后文件所在目录，也可使用HF Model Hub模型调用名称。若不提供此参数，则只加载--base_model指定的模型
+- `--lora_model {lora_model}`：LoRA文件所在目录，也可使用HF Model Hub模型调用名称。若lora权重已经合并到预训练模型，则删除--lora_model参数
 - `--tokenizer_path {tokenizer_path}`：存放对应tokenizer的目录。若不提供此参数，则其默认值与--lora_model相同；若也未提供--lora_model参数，则其默认值与--base_model相同
 - `--use_cpu`: 仅使用CPU进行推理
 - `--gpus {gpu_ids}`: 指定使用的GPU设备编号，默认为0。如使用多张GPU，以逗号分隔，如0,1,2
@@ -72,49 +63,11 @@ python scripts/gradio_demo.py --base_model path_to_merged_alpaca_hf_dir
 Continue pretraining of the base llama-7b model to create llama-7b-pt:
 
 ```shell
-CUDA_VISIBLE_DEVICES=0,1 torchrun --nnodes 1 --nproc_per_node 2 scripts/run_pretraining.py \
-    --model_name_or_path minlik/chinese-llama-plus-7b-merged \
-    --tokenizer_name_or_path minlik/chinese-llama-plus-7b-merged \
-    --dataset_name shibing624/medical \
-    --dataset_config_name pretrain \
-    --validation_split_percentage 0.001 \
-    --per_device_train_batch_size 4 \
-    --per_device_eval_batch_size 4 \
-    --do_train \
-    --seed 42 \
-    --fp16 \
-    --max_train_samples 1000 \
-    --max_eval_samples 10 \
-    --num_train_epochs 1.0 \
-    --learning_rate 2e-5 \
-    --warmup_ratio 0.05 \
-    --weight_decay 0.01 \
-    --logging_strategy steps \
-    --logging_steps 10 \
-    --eval_steps 50 \
-    --eval_strategy steps \
-    --save_steps 500 \
-    --save_strategy steps \
-    --save_total_limit 3 \
-    --gradient_accumulation_steps 1 \
-    --preprocessing_num_workers 8 \
-    --block_size 1024 \
-    --output_dir outputs-pt \
-    --overwrite_output_dir \
-    --ddp_timeout 30000 \
-    --logging_first_step True \
-    --lora_rank 8 \
-    --lora_alpha 32 \
-    --target_modules q_proj,v_proj,k_proj,o_proj \
-    --lora_dropout 0.05 \
-    --torch_dtype float16 \
-    --device_map auto \
-    --gradient_checkpointing True \
-    --report_to tensorboard \
-    --ddp_find_unused_parameters False
+cd scripts
+sh run_pt.sh
 ```
 
-[参数说明](#参数说明)
+[训练参数说明wiki](https://github.com/shibing624/MedicalGPT/wiki/%E8%AE%AD%E7%BB%83%E7%BB%86%E8%8A%82%E8%AF%B4%E6%98%8E)
 
 ### Stage 2: Supervised FineTuning
 第二阶段：SFT(Supervised Fine-tuning)有监督微调
@@ -128,7 +81,7 @@ cd scripts
 sh run_sft.sh
 ```
 
-[参数说明](#参数说明)
+[训练参数说明wiki](https://github.com/shibing624/MedicalGPT/wiki/%E8%AE%AD%E7%BB%83%E7%BB%86%E8%8A%82%E8%AF%B4%E6%98%8E)
 
 ### Stage 3: Reward Modeling
 第三阶段：RM(Reward Model)奖励模型建模
@@ -147,48 +100,10 @@ RM模型是通过人工标注SFT模型的打分结果来训练的，目的是取
 Reward modeling using dialog pairs from the reward dataset using the llama-7b-sft to create llama-7b-reward:
 
 ```shell
-CUDA_VISIBLE_DEVICES=0,1 torchrun --nnodes 1 --nproc_per_node 2 scripts/run_reward_modeling.py \
-    --model_name_or_path <LLAMA_SFT_MODEL> \
-    --tokenizer_name_or_path <LLAMA_SFT_MODEL> \
-    --dataset_name shibing624/medical \
-    --dataset_config_name reward \
-    --validation_split_percentage 0.001 \
-    --per_device_train_batch_size 4 \
-    --per_device_eval_batch_size 4 \
-    --do_train \
-    --seed 42 \
-    --fp16 \
-    --max_train_samples 1000 \
-    --max_eval_samples 10 \
-    --num_train_epochs 5.0 \
-    --learning_rate 2e-5 \
-    --warmup_ratio 0.05 \
-    --weight_decay 0 \
-    --logging_strategy steps \
-    --logging_steps 10 \
-    --eval_steps 50 \
-    --eval_strategy steps \
-    --save_steps 500 \
-    --save_strategy steps \
-    --save_total_limit 3 \
-    --gradient_accumulation_steps 1 \
-    --preprocessing_num_workers 8 \
-    --max_length 512 \
-    --output_dir outputs-reward \
-    --overwrite_output_dir \
-    --ddp_timeout 30000 \
-    --logging_first_step True \
-    --lora_rank 8 \
-    --lora_alpha 32 \
-    --target_modules q_proj,v_proj,k_proj,o_proj \
-    --lora_dropout 0.05 \
-    --torch_dtype float16 \
-    --device_map auto \
-    --gradient_checkpointing True \
-    --report_to tensorboard \
-    --ddp_find_unused_parameters False
+cd scripts
+sh run_rm.sh
 ```
-[参数说明](#参数说明)
+[训练参数说明wiki](https://github.com/shibing624/MedicalGPT/wiki/%E8%AE%AD%E7%BB%83%E7%BB%86%E8%8A%82%E8%AF%B4%E6%98%8E)
 
 ### Stage 4: Reinforcement Learning
 第四阶段：RL(Reinforcement Learning)基于人类反馈的强化学习(RLHF)
@@ -210,168 +125,10 @@ RL(Reinforcement Learning)模型的目的是最大化奖励模型的输出，基
 Reinforcement Learning fine-tuning of llama-7b-sft with the llama-7b-reward reward model to create llama-7b-rl
 
 ```shell
-CUDA_VISIBLE_DEVICES=0,1 torchrun --nnodes 1 --nproc_per_node 2 scripts/run_rl_training.py \
-    --model_name_or_path <LLAMA_SFT_MODEL> \
-    --reward_model_name_or_path <LLAMA_REWARD_MODEL> \
-    --tokenizer_name_or_path <LLAMA_TOKENIZER> \
-    --dataset_name shibing624/medical \
-    --dataset_config_name finetune \
-    --validation_split_percentage 0.001 \
-    --mini_batch_size 1 \
-    --per_device_train_batch_size 4 \
-    --per_device_eval_batch_size 4 \
-    --do_train \
-    --seed 42 \
-    --fp16 \
-    --max_train_samples 1000 \
-    --max_eval_samples 10 \
-    --num_train_epochs 5.0 \
-    --learning_rate 1.4e-5 \
-    --save_steps 50 \
-    --save_strategy steps \
-    --gradient_accumulation_steps 1 \
-    --preprocessing_num_workers 8 \
-    --max_length 512 \
-    --output_max_length 128 \
-    --output_dir outputs-rl \
-    --overwrite_output_dir \
-    --logging_first_step True \
-    --lora_rank 8 \
-    --lora_alpha 32 \
-    --target_modules q_proj,v_proj,k_proj,o_proj \
-    --lora_dropout 0.05 \
-    --torch_dtype float16 \
-    --device_map auto \
-    --gradient_checkpointing True \
-    --report_to tensorboard \
-    --early_stopping True \
-    --target_kl 0.1 \
-    --reward_baseline 0.0
+cd scripts
+sh run_rl.sh
 ```
-
-### 参数说明
-
-1. 如果想要单卡训练，仅需将nproc_per_node设置为1即可，或者去掉torchrun命令，直接运行python脚本，如`python scripts/run_supervised_finetuning.py`
-2. 默认预训练模型是LLaMA，训练代码也兼容ChatGLM-6B/BLOOM等GPT模型，调整`model_name_or_path`即可
-3. 指定训练集，`--train_file_dir`指定训练数据目录，`--validation_file_dir`指定验证数据目录，如果不指定，默认使用`--dataset_name`指定的HF datasets数据集，训练集字段格式见[数据集格式](#数据集格式)，建议领域训练集中加入一些通用对话数据，数据集链接见[Dataset](#Dataset)
-4. 如果运行环境支持deepspeed，加上`--deepspeed deepspeed_config.json`
-5. 如果gpu支持int8，加上`--load_in_8bit True`代表采用8bit量化训练，可显著减少显存占用
-6. 调试模型，`--max_train_samples`和`--max_eval_samples`指定训练和验证数据集的最大样本数，用于快速验证代码是否可用，训练时请删除这两个参数或者设置为-1
-
-
-**关于LoRA Training**
-
-默认使用LoRA训练，每个stage的LoRA模型权重都需要合并到base model中，使用以下命令合并，下一个stage的`model_name_or_path`指定为合并后的模型文件夹。
-
-LoRA layers were using at all stages to reduce memory requirements. 
-At each stage the peft adapter layers were merged with the base model, using: 
-```shell
-python scripts/merge_peft_adapter.py \
-  --base_model_name_or_path base_model_dir \
-  --peft_model_path lora_model_dir \
-  --output_dir outputs-merged
-```
-
-- this script requires `peft>=0.3.0`
-- 合并后的权重保存在output_dir目录下，后续可通过from_pretrained直接加载
-
-**关于模型结果**
-
-训练日志和模型保存在output_dir目录下，目录下的文件结构如下：
-
-```shell
-output_dir/
-|-- adapter_config.json
-|-- adapter_model.bin
-|-- checkpoint-24000
-|   |-- adapter_config.json
-|   |-- adapter_model.bin
-|   |-- trainer_state.json
-|   `-- training_args.bin
-|-- train_results.txt
-|-- eval_results.txt
-|-- special_tokens_map.json
-|-- tokenizer_config.json
-|-- training_args.bin
-|-- logs
-|   |-- 1685436851.18595
-|   |   `-- events.out.tfevents.1685436851.ts-89f5028ad154472e99e7bcf2c9bf2343-launcher.82684.1
-└── config.json
-
-```
-
-- `trainer_state.json`记录了loss、learning_rate的变化
-- logs目录下的文件可用于tensorboard可视化，启动tensorboard命令如下：
-```shell
-tensorboard --logdir output_dir/logs --host 0.0.0.0 --port 8008
-```
-
-
-**关于deepspeed**
-
-deepspeed 的参数配置`deepspeed_config.json`可参考：
-
-1. https://www.deepspeed.ai/docs/config-json/
-2. https://huggingface.co/docs/accelerate/usage_guides/deepspeed
-3. https://github.com/huggingface/transformers/blob/main/tests/deepspeed
-
-如果显存充足，可优先考虑stage 2，对应的配置文件是deepspeed_config.json。如果显存不足，可采用stage 3，该模式采用模型参数并行，可显著减小显存占用，但是训练速度会变慢很多。
-
-
-**关于多机多卡训练**
-
-以两台机器为例，每台机器上有8张卡
-
-```shell
-node_rank=$1
-echo ${node_rank}
-master_addr="10.111.112.223"
-
-torchrun --nproc_per_node 8 --nnodes 2 --master_addr ${master_addr} --master_port 14545 --node_rank ${node_rank} srcipts/run_supervised_finetuning.py ... 
-```
-
-- node_rank 代表节点的rank，第一台机器（主机器）的node_rank设置为0，第二台机器的node_rank设置为1
-- nnodes 代表节点机器的数量
-- master_addr 代表主机器的ip地址
-- master_port 代表与主机器通信的端口号
-
-#### 数据集格式
-使用`--train_file_dir`和`--validation_file_dir`加载的数据集格式
-
-- PT(预训练)数据集格式如下：
-
-text文件，每行一个样本
-```shell
-txt文件，每行一个样本
-```
-
-- SFT(有监督微调)数据集格式如下：
-
-alpaca数据集格式，每行一个样本，每个样本包含以下字段：
-
-json文件，每行一个样本，每个样本包含以下字段：
-```shell
-{"instruction": "text1", "input": "text2", "output": "text3"}
-```
-
-- Reward(奖励模型)数据集格式如下：
-
-json文件，每行一个样本，每个样本包含以下字段：
-```shell
-{"question": "text1", "response_chosen": "text2", "response_rejected": "text3"}
-```
-
-- RL(强化学习)数据集格式如下：
-
-json文件，每行一个样本，每个样本包含以下字段：
-```shell
-{"instruction": "text1", "input": "text2", "output": "text3"}
-```
-可以复用SFT数据集。
-
-
-使用`--dataset_name`加载的HF datasets数据集格式参考[shibing624/medical](https://huggingface.co/datasets/shibing624/medical)
-
+[训练参数说明wiki](https://github.com/shibing624/MedicalGPT/wiki/%E8%AE%AD%E7%BB%83%E7%BB%86%E8%8A%82%E8%AF%B4%E6%98%8E)
 ## 🔥 Inference 
 训练完成后，现在我们加载训练好的模型，验证模型生成文本的效果。
 
